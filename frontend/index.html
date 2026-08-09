@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Inventor Tracker — 발명자 포트폴리오 추적</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/vue/3.4.21/vue.global.prod.js"></script>
+<style>
+:root{
+  --bg:#1e1e2e;--mantle:#181825;--crust:#11111b;--s0:#313244;--s1:#45475a;
+  --text:#cdd6f4;--sub:#a6adc8;--dim:#7f849c;
+  --blue:#89b4fa;--green:#a6e3a1;--red:#f38ba8;--yellow:#f9e2af;--mauve:#cba6f7;--peach:#fab387;--teal:#94e2d5;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);
+  font-family:"Malgun Gothic","맑은 고딕","Noto Sans KR",sans-serif;line-height:1.6;padding:24px}
+.wrap{max-width:1400px;margin:0 auto}
+h1{font-size:1.6rem;color:var(--blue);margin-bottom:4px}
+.sub{color:var(--dim);font-size:.85rem;margin-bottom:24px}
+.layout{display:grid;grid-template-columns:380px 1fr;gap:22px;align-items:start}
+@media(max-width:1100px){.layout{grid-template-columns:1fr}}
+.panel{background:var(--mantle);border:1px solid var(--s0);border-radius:12px;padding:20px}
+.panel h2{font-size:1.05rem;color:var(--mauve);margin-bottom:14px}
+label{display:block;font-size:.78rem;color:var(--dim);margin:12px 0 5px;letter-spacing:.3px}
+input,select,textarea{width:100%;background:var(--crust);border:1px solid var(--s0);border-radius:7px;
+  padding:9px 11px;color:var(--text);font-family:inherit;font-size:.88rem}
+input:focus,textarea:focus{outline:none;border-color:var(--blue)}
+textarea{resize:vertical;min-height:62px;font-family:Consolas,monospace;font-size:.82rem}
+button{background:var(--blue);color:var(--crust);border:none;border-radius:7px;padding:11px 18px;
+  font-weight:700;cursor:pointer;font-family:inherit;font-size:.9rem;width:100%;margin-top:18px}
+button:hover{filter:brightness(1.1)} button:disabled{background:var(--s1);color:var(--dim);cursor:not-allowed}
+button.ghost{background:transparent;border:1px solid var(--s1);color:var(--sub);width:auto;
+  padding:6px 13px;margin:0 6px 6px 0;font-size:.8rem;font-weight:500}
+button.ghost:hover{border-color:var(--blue);color:var(--blue)}
+button.ghost.on{border-color:var(--blue);background:rgba(137,180,250,.13);color:var(--blue)}
+.row{display:flex;gap:9px} .row>*{flex:1}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin-bottom:18px}
+.kpi{background:var(--mantle);border:1px solid var(--s0);border-radius:10px;padding:15px}
+.kpi .l{font-size:.73rem;color:var(--dim)} .kpi .v{font-size:1.6rem;font-weight:700;margin-top:3px}
+.tabs{display:flex;gap:7px;margin-bottom:14px;flex-wrap:wrap}
+.tab{background:var(--mantle);border:1px solid var(--s0);border-radius:8px;padding:8px 15px;
+  cursor:pointer;font-size:.85rem;color:var(--sub)}
+.tab.on{background:var(--s0);color:var(--text);border-color:var(--blue)}
+.tab .n{font-weight:700;margin-left:6px}
+table{width:100%;border-collapse:collapse;font-size:.83rem}
+th{background:var(--s0);text-align:left;padding:9px 11px;position:sticky;top:0;font-size:.78rem}
+td{padding:8px 11px;border-bottom:1px solid var(--s0);color:var(--sub);vertical-align:top}
+tr:hover td{background:rgba(69,71,90,.3)}
+.tbl-wrap{max-height:600px;overflow:auto;border:1px solid var(--s0);border-radius:10px}
+.sc{display:inline-block;min-width:28px;text-align:center;padding:2px 7px;border-radius:5px;font-weight:700;font-size:.8rem}
+.sc.hi{background:rgba(166,227,161,.18);color:var(--green)}
+.sc.mid{background:rgba(249,226,175,.18);color:var(--yellow)}
+.sc.lo{background:rgba(243,139,168,.18);color:var(--red)}
+.why{font-size:.74rem;color:var(--dim);margin-top:3px}
+.bar{height:17px;border-radius:3px;background:var(--blue);display:inline-block;vertical-align:middle}
+.dist{display:grid;grid-template-columns:150px 1fr 46px;gap:9px;align-items:center;
+  margin-bottom:6px;font-size:.81rem}
+.dist .nm{color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dist .ct{text-align:right;color:var(--dim);font-weight:600}
+.alert{border-left:3px solid var(--yellow);background:rgba(249,226,175,.08);
+  padding:11px 15px;border-radius:0 7px 7px 0;margin-bottom:14px;font-size:.85rem;color:var(--sub)}
+.alert.err{border-color:var(--red);background:rgba(243,139,168,.08)}
+.alert.ok{border-color:var(--green);background:rgba(166,227,161,.08)}
+a{color:var(--blue);text-decoration:none} a:hover{text-decoration:underline}
+.spin{display:inline-block;width:15px;height:15px;border:2px solid var(--s1);
+  border-top-color:var(--blue);border-radius:50%;animation:sp .8s linear infinite;vertical-align:middle}
+@keyframes sp{to{transform:rotate(360deg)}}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{background:var(--s0);padding:3px 10px;border-radius:12px;font-size:.76rem;color:var(--sub)}
+.empty{padding:50px;text-align:center;color:var(--dim)}
+</style>
+</head>
+<body>
+<div id="app" class="wrap">
+
+  <h1>Inventor Tracker</h1>
+  <div class="sub">발명자 기반 특허·논문 포트폴리오 추적 — 소속 이력 · 공동발명자 네트워크 · IPC 프로파일 3층 판별</div>
+
+  <div class="layout">
+
+    <!-- ================= 좌측: 입력 ================= -->
+    <div class="panel">
+      <h2>검색 프로필</h2>
+
+      <div v-if="presets.length">
+        <label>프리셋</label>
+        <button v-for="(p,i) in presets" :key="i" class="ghost"
+                :class="{on: activePreset===i}" @click="applyPreset(i)">
+          {{ p.name_ko }}
+        </button>
+      </div>
+
+      <div class="row">
+        <div>
+          <label>이름 (한글) *</label>
+          <input v-model="form.name_ko" placeholder="최낙초">
+        </div>
+        <div>
+          <label>이름 (영문)</label>
+          <input v-model="form.name_en" placeholder="Nak Cho Choi">
+        </div>
+      </div>
+
+      <label>Google Scholar ID
+        <span style="color:var(--dim)">— 모르면 아래 찾기</span>
+      </label>
+      <div class="row">
+        <input v-model="form.scholar_id" placeholder="RUPcxioAAAAJ">
+        <button class="ghost" style="margin-top:0;flex:0 0 auto"
+                @click="findScholar" :disabled="scholarBusy">
+          <span v-if="scholarBusy" class="spin"></span><span v-else>찾기</span>
+        </button>
+      </div>
+      <div v-if="scholarCands.length" class="chips">
+        <span v-for="c in scholarCands" :key="c.scholar_id" class="chip"
+              style="cursor:pointer" @click="form.scholar_id=c.scholar_id">
+          {{ c.name }} · {{ c.affiliation }} ({{ c.cited_by }})
+        </span>
+      </div>
+
+      <label>소속 이력 (YAML)
+        <span style="color:var(--dim)">— 기간 필수. 이직·분사·매각 반영</span>
+      </label>
+      <textarea v-model="affText" rows="9" spellcheck="false"></textarea>
+
+      <div class="row">
+        <div>
+          <label>IPC 주력 (쉼표)</label>
+          <input v-model="ipcText" placeholder="H10K, G02F, H10D">
+        </div>
+        <div>
+          <label>IPC 제외 (쉼표)</label>
+          <input v-model="ipcExText" placeholder="A61K, H01J">
+        </div>
+      </div>
+
+      <label>연구 키워드 (쉼표)</label>
+      <input v-model="kwText" placeholder="OLED, 디스플레이, 박막">
+
+      <div class="row">
+        <div>
+          <label>확정 임계값</label>
+          <input v-model.number="form.match_threshold" type="number" min="1">
+        </div>
+        <div>
+          <label>검토 임계값</label>
+          <input v-model.number="form.review_threshold" type="number" min="0">
+        </div>
+      </div>
+
+      <button @click="analyze(false)" :disabled="busy || !form.name_ko">
+        <span v-if="busy"><span class="spin"></span> 조회 중…</span>
+        <span v-else>분석 실행</span>
+      </button>
+      <button class="ghost" style="width:100%;margin-top:9px;padding:9px"
+              @click="analyze(true)" :disabled="busy || !form.name_ko">
+        데모 모드 (키 없이 실측 샘플로 확인)
+      </button>
+
+      <div v-if="health" style="margin-top:14px;font-size:.78rem;color:var(--dim)">
+        KIPRIS 키: <b :style="{color: health.kipris_key_loaded ? 'var(--green)' : 'var(--red)'}">
+          {{ health.kipris_key_loaded ? '로드됨' : '없음' }}</b>
+      </div>
+    </div>
+
+    <!-- ================= 우측: 결과 ================= -->
+    <div>
+      <div v-if="error" class="alert err">{{ error }}</div>
+      <div v-for="w in (result?.warnings||[])" :key="w" class="alert">{{ w }}</div>
+
+      <div v-if="!result && !busy" class="panel empty">
+        좌측에서 프로필을 설정하고 <b>분석 실행</b>을 누르세요.<br>
+        <span style="font-size:.85rem">프리셋에 최낙초 · 이준배가 준비돼 있습니다.</span>
+      </div>
+
+      <template v-if="result">
+        <div class="kpis">
+          <div class="kpi"><div class="l">이름 검색 결과</div>
+            <div class="v" style="color:var(--dim)">{{ result.total_found }}</div></div>
+          <div class="kpi"><div class="l">본인 확정</div>
+            <div class="v" style="color:var(--green)">{{ result.confirmed.length }}</div></div>
+          <div class="kpi"><div class="l">확인 필요</div>
+            <div class="v" style="color:var(--yellow)">{{ result.review.length }}</div></div>
+          <div class="kpi"><div class="l">배제 (동명이인)</div>
+            <div class="v" style="color:var(--red)">{{ result.rejected.length }}</div></div>
+          <div class="kpi"><div class="l">본인 비율</div>
+            <div class="v" style="color:var(--mauve)">{{ ratio }}%</div></div>
+          <div class="kpi" v-if="result.scholar?.metrics?.citations">
+            <div class="l">Scholar 인용</div>
+            <div class="v" style="color:var(--blue)">{{ result.scholar.metrics.citations }}</div></div>
+        </div>
+
+        <div style="margin-bottom:14px">
+          <button class="ghost" style="width:auto;padding:9px 18px;border-color:var(--green);color:var(--green)"
+                  @click="exportReport" :disabled="exporting">
+            <span v-if="exporting"><span class="spin"></span> 생성 중…</span>
+            <span v-else>📄 HTML 리포트 내보내기</span>
+          </button>
+          <span style="font-size:.78rem;color:var(--dim);margin-left:10px">
+            표·차트 포함 자기완결 파일 (외부 리소스 없음)
+          </span>
+        </div>
+
+        <div class="tabs">
+          <div class="tab" :class="{on:tab==='confirmed'}" @click="tab='confirmed'">
+            본인 확정<span class="n">{{ result.confirmed.length }}</span></div>
+          <div class="tab" :class="{on:tab==='review'}" @click="tab='review'">
+            확인 필요<span class="n">{{ result.review.length }}</span></div>
+          <div class="tab" :class="{on:tab==='rejected'}" @click="tab='rejected'">
+            배제<span class="n">{{ result.rejected.length }}</span></div>
+          <div class="tab" :class="{on:tab==='stats'}" @click="tab='stats'">통계</div>
+          <div class="tab" :class="{on:tab==='network'}" @click="tab='network'">공동발명자</div>
+          <div class="tab" v-if="result.scholar?.papers?.length || result.scholar?.patents?.length"
+               :class="{on:tab==='scholar'}" @click="tab='scholar'">Scholar</div>
+        </div>
+
+        <!-- 특허 목록 -->
+        <div v-if="['confirmed','review','rejected'].includes(tab)" class="tbl-wrap">
+          <table>
+            <thead><tr>
+              <th style="width:52px">점수</th><th>발명의 명칭</th>
+              <th style="width:120px">출원인</th><th style="width:82px">출원일</th>
+              <th style="width:58px">상태</th><th style="width:88px">IPC</th>
+            </tr></thead>
+            <tbody>
+              <tr v-for="r in result[tab]" :key="r.application_number">
+                <td><span class="sc" :class="scoreCls(r._score)">{{ r._score }}</span></td>
+                <td>
+                  <a :href="r.url" target="_blank" rel="noopener">{{ r.title }}</a>
+                  <div class="why">{{ r._reasons.join(' · ') || '근거 없음' }}</div>
+                </td>
+                <td>{{ r.applicant }}</td>
+                <td>{{ r.application_date }}</td>
+                <td>{{ r.register_status }}</td>
+                <td style="font-size:.76rem">{{ (r.ipc_codes||[]).slice(0,2).join(', ') }}</td>
+              </tr>
+              <tr v-if="!result[tab].length"><td colspan="6" class="empty">해당 없음</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- 통계 -->
+        <div v-if="tab==='stats'" class="panel">
+          <h2>출원인 분포 — 전체 {{ result.total_found }}건</h2>
+          <div v-for="[nm,ct] in result.summary_all.applicants" :key="nm" class="dist">
+            <div class="nm" :title="nm">{{ nm }}</div>
+            <div><span class="bar" :style="barStyle(ct, maxApplicant)"></span></div>
+            <div class="ct">{{ ct }}</div>
+          </div>
+
+          <h2 style="margin-top:26px">IPC 서브클래스 분포</h2>
+          <div v-for="[nm,ct] in result.summary_all.ipc" :key="nm" class="dist">
+            <div class="nm">{{ nm }}</div>
+            <div><span class="bar" :style="barStyle(ct, maxIpc, ipcColor(nm))"></span></div>
+            <div class="ct">{{ ct }}</div>
+          </div>
+
+          <h2 style="margin-top:26px">연도별 출원 — 본인 확정분</h2>
+          <div style="display:flex;align-items:flex-end;gap:3px;height:130px;margin-top:12px">
+            <div v-for="[y,c] in result.summary_confirmed.years" :key="y"
+                 style="flex:1;text-align:center">
+              <div :style="{height: yearH(c)+'px', background:'var(--green)', borderRadius:'3px 3px 0 0'}"
+                   :title="y+': '+c+'건'"></div>
+              <div style="font-size:.62rem;color:var(--dim);margin-top:4px;
+                          writing-mode:vertical-rl">{{ y }}</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 공동발명자 -->
+        <div v-if="tab==='network'" class="panel">
+          <h2>동료 집합 — 시드에서 전파된 공동발명자</h2>
+          <div class="alert ok" v-if="result.colleagues.length">
+            이 명단과 겹치는 특허는 소속이 달라도 본인 것으로 판정된다.
+            동명이인은 이 집합과 교집합이 거의 0이다.
+          </div>
+          <div v-for="[nm,ct] in result.colleagues" :key="nm" class="dist">
+            <div class="nm">{{ nm }}</div>
+            <div><span class="bar" :style="barStyle(ct, maxColleague, 'var(--mauve)')"></span></div>
+            <div class="ct">{{ ct }}</div>
+          </div>
+          <div v-if="!result.colleagues.length" class="empty">
+            공동발명자 정보가 없습니다. KIPRIS 응답에 발명자 필드가 포함되는지 확인하세요.
+          </div>
+        </div>
+
+        <!-- Scholar -->
+        <div v-if="tab==='scholar'" class="panel">
+          <div class="alert" v-if="result.scholar.patents.length">
+            Scholar 등록 문헌 중 <b>{{ result.scholar.patents.length }}건이 특허</b>로 분류돼 논문에서 제외됐다.
+            이 분리를 안 하면 논문 수가 크게 부풀려진다.
+          </div>
+          <h2>저널 · 학회 논문 ({{ result.scholar.papers.length }}건)</h2>
+          <div class="tbl-wrap" style="max-height:440px">
+            <table>
+              <thead><tr><th>제목</th><th style="width:190px">게재처</th>
+                <th style="width:52px">연도</th><th style="width:52px">인용</th></tr></thead>
+              <tbody>
+                <tr v-for="p in result.scholar.papers" :key="p.url">
+                  <td><a :href="p.url" target="_blank" rel="noopener">{{ p.title }}</a></td>
+                  <td>{{ p.venue }}</td><td>{{ p.year }}</td><td>{{ p.citations }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </template>
+    </div>
+  </div>
+</div>
+
+<script>
+const { createApp, ref, computed, onMounted } = Vue;
+
+createApp({
+  setup() {
+    const API = '';
+    const busy = ref(false), scholarBusy = ref(false), error = ref('');
+    const result = ref(null), health = ref(null);
+    const presets = ref([]), activePreset = ref(null);
+    const tab = ref('confirmed'), scholarCands = ref([]);
+
+    const form = ref({
+      name_ko: '', name_en: '', scholar_id: '',
+      match_threshold: 5, review_threshold: 2,
+    });
+    const affText = ref('- org: 삼성전자\n  aliases: [삼성전자주식회사]\n  from: 2005-01\n  to: 2012-04');
+    const ipcText = ref(''), ipcExText = ref(''), kwText = ref('');
+
+    // --- 소속 이력 YAML을 아주 단순하게 파싱 (외부 라이브러리 없이) ---
+    function parseAff(text) {
+      const out = [];
+      let cur = null;
+      for (const raw of text.split('\n')) {
+        const line = raw.trimEnd();
+        if (!line.trim()) continue;
+        if (line.trim().startsWith('- ')) {
+          if (cur) out.push(cur);
+          cur = {};
+          const rest = line.trim().slice(2);
+          if (rest) assign(cur, rest);
+        } else if (cur) {
+          assign(cur, line.trim());
+        }
+      }
+      if (cur) out.push(cur);
+      return out;
+    }
+    function assign(obj, kv) {
+      const i = kv.indexOf(':');
+      if (i < 0) return;
+      const k = kv.slice(0, i).trim();
+      let v = kv.slice(i + 1).trim();
+      if (v.startsWith('[') && v.endsWith(']')) {
+        obj[k] = v.slice(1, -1).split(',').map(s => s.trim()).filter(Boolean);
+      } else if (v === 'true' || v === 'false') {
+        obj[k] = v === 'true';
+      } else if (v === 'null' || v === '') {
+        obj[k] = null;
+      } else {
+        obj[k] = v.replace(/^["']|["']$/g, '');
+      }
+    }
+    const splitCsv = t => t.split(',').map(s => s.trim()).filter(Boolean);
+
+    async function loadPresets() {
+      try {
+        const r = await fetch(API + '/api/profiles');
+        presets.value = (await r.json()).profiles || [];
+      } catch (e) { /* noop */ }
+      try {
+        const r = await fetch(API + '/api/health');
+        health.value = await r.json();
+      } catch (e) { /* noop */ }
+    }
+
+    function applyPreset(i) {
+      const p = presets.value[i];
+      activePreset.value = i;
+      form.value.name_ko = p.name_ko || '';
+      form.value.name_en = p.name_en || '';
+      form.value.scholar_id = p.scholar_id || '';
+      form.value.match_threshold = p.match_threshold ?? 5;
+      form.value.review_threshold = p.review_threshold ?? 2;
+      ipcText.value = (p.ipc_profile || []).join(', ');
+      ipcExText.value = (p.ipc_exclude || []).join(', ');
+      kwText.value = (p.keywords || []).join(', ');
+      affText.value = (p.affiliation_history || []).map(a => {
+        const L = [`- org: ${a.org}`];
+        if (a.aliases?.length) L.push(`  aliases: [${a.aliases.join(', ')}]`);
+        if (a.from) L.push(`  from: ${a.from}`);
+        if ('to' in a) L.push(`  to: ${a.to ?? 'null'}`);
+        if (a.inherited) L.push(`  inherited: true`);
+        return L.join('\n');
+      }).join('\n');
+    }
+
+    async function findScholar() {
+      if (!form.value.name_en) { error.value = '영문 이름을 먼저 입력하세요.'; return; }
+      scholarBusy.value = true; error.value = '';
+      try {
+        const aff = parseAff(affText.value)[0]?.org || '';
+        const r = await fetch(`${API}/api/scholar/search?name_en=`
+          + encodeURIComponent(form.value.name_en) + '&affiliation=' + encodeURIComponent(aff));
+        scholarCands.value = (await r.json()).candidates || [];
+        if (!scholarCands.value.length) error.value = 'Scholar 프로필 후보를 찾지 못했습니다.';
+      } catch (e) { error.value = 'Scholar 검색 실패: ' + e.message; }
+      finally { scholarBusy.value = false; }
+    }
+
+    async function analyze(demo) {
+      busy.value = true; error.value = ''; result.value = null;
+      try {
+        const body = {
+          ...form.value,
+          demo: !!demo,
+          affiliation_history: parseAff(affText.value),
+          ipc_profile: splitCsv(ipcText.value),
+          ipc_exclude: splitCsv(ipcExText.value),
+          keywords: splitCsv(kwText.value),
+        };
+        const r = await fetch(API + '/api/analyze', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.detail || '요청 실패');
+        result.value = data;
+        lastBody.value = body;   // 리포트 내보내기에 재사용
+        tab.value = 'confirmed';
+      } catch (e) { error.value = e.message; }
+      finally { busy.value = false; }
+    }
+
+    const exporting = ref(false);
+    const lastBody = ref(null);
+
+    async function exportReport() {
+      if (!lastBody.value) { error.value = '먼저 분석을 실행하세요.'; return; }
+      exporting.value = true; error.value = '';
+      try {
+        const r = await fetch(API + '/api/report', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(lastBody.value),
+        });
+        if (!r.ok) {
+          const d = await r.json().catch(() => ({}));
+          throw new Error(d.detail || '리포트 생성 실패');
+        }
+        const blob = await r.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `portfolio_${form.value.name_ko}_${new Date()
+          .toISOString().slice(0, 10).replace(/-/g, '')}.html`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+      } catch (e) { error.value = e.message; }
+      finally { exporting.value = false; }
+    }
+
+    const ratio = computed(() => {
+      if (!result.value?.total_found) return 0;
+      return Math.round(result.value.confirmed.length / result.value.total_found * 100);
+    });
+    const maxApplicant = computed(() =>
+      Math.max(1, ...(result.value?.summary_all.applicants || []).map(x => x[1])));
+    const maxIpc = computed(() =>
+      Math.max(1, ...(result.value?.summary_all.ipc || []).map(x => x[1])));
+    const maxColleague = computed(() =>
+      Math.max(1, ...(result.value?.colleagues || []).map(x => x[1])));
+    const maxYear = computed(() =>
+      Math.max(1, ...(result.value?.summary_confirmed.years || []).map(x => x[1])));
+
+    const barStyle = (v, max, color) => ({
+      width: Math.max(2, v / max * 100) + '%',
+      background: color || 'var(--blue)',
+    });
+    const yearH = c => Math.max(3, c / maxYear.value * 108);
+    const scoreCls = s => s >= 5 ? 'hi' : (s >= 2 ? 'mid' : 'lo');
+    const ipcColor = nm => {
+      const ex = splitCsv(ipcExText.value).map(s => s.toUpperCase());
+      const pr = splitCsv(ipcText.value).map(s => s.toUpperCase());
+      if (ex.includes(nm)) return 'var(--red)';
+      if (pr.includes(nm)) return 'var(--green)';
+      return 'var(--s1)';
+    };
+
+    onMounted(loadPresets);
+
+    return { busy, scholarBusy, error, result, health, presets, activePreset, tab,
+      form, affText, ipcText, ipcExText, kwText, scholarCands,
+      analyze, applyPreset, findScholar, exportReport, exporting,
+      ratio, maxApplicant, maxIpc, maxColleague, barStyle, yearH, scoreCls, ipcColor };
+  }
+}).mount('#app');
+</script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+# 버전을 고정하지 않는다.
+# 고정하면 Python 최신 버전용 wheel이 없어 소스 빌드(Rust/maturin)로 넘어가 실패한다.
+fastapi
+uvicorn
+requests
+beautifulsoup4
+PyYAML
