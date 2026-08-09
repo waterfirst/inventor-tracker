@@ -314,7 +314,7 @@ const { createApp, ref, computed, onMounted } = Vue;
 
 createApp({
   setup() {
-    const API = window.location.pathname.startsWith('/patent') ? '/patent' : '';
+    const API = ['/patent', '/app'].some(p => window.location.pathname.startsWith(p)) ? '/app' : '';
     const busy = ref(false), scholarBusy = ref(false), error = ref('');
     const result = ref(null), health = ref(null);
     const presets = ref([]), activePreset = ref(null);
