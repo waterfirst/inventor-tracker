@@ -11,6 +11,10 @@ kipris:
 scholar:
   max_results: 200
 
+# 공식 REST API. 키 없이도 시작할 수 있고, 대량 사용 시 OPENALEX_API_KEY를 권장한다.
+openalex:
+  max_results: 200
+
 profiles:
   # ---------------------------------------------------------------
   # 사례 1) 소속이 3번 바뀐 경우 — 동명이인은 거의 없음
@@ -18,6 +22,7 @@ profiles:
   - name_ko: "최낙초"
     name_en: "Nak Cho Choi"
     scholar_id: "RUPcxioAAAAJ"          # 실측 확인됨 (인용 813, h-index 14)
+    openalex_id: ""                     # UI 검색으로 후보 확인 후 입력
     affiliation_history:
       - org: "삼성전자"
         aliases: ["삼성전자주식회사", "SAMSUNG ELECTRONICS"]
@@ -49,6 +54,7 @@ profiles:
   - name_ko: "이준배"
     name_en: "Jun Bae Lee"
     scholar_id: ""                      # 미확인 — UI의 '찾기'로 탐색
+    openalex_id: ""
     affiliation_history:
       - org: "아모레퍼시픽"
         aliases: ["(주)아모레퍼시픽", "AMOREPACIFIC"]

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Inventor Tracker — 발명자 포트폴리오 추적</title>
+<title>Inventor Tracker — 기술개발 트렌드 인텔리전스</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/vue/3.4.21/vue.global.prod.js"></script>
 <style>
 :root{
@@ -68,13 +68,20 @@ a{color:var(--blue);text-decoration:none} a:hover{text-decoration:underline}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .chip{background:var(--s0);padding:3px 10px;border-radius:12px;font-size:.76rem;color:var(--sub)}
 .empty{padding:50px;text-align:center;color:var(--dim)}
+.summary-list{padding-left:20px;color:var(--sub);margin:10px 0 18px}.summary-list li{margin:7px 0}
+.era-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:11px;margin:12px 0 24px}
+.era{background:var(--crust);border:1px solid var(--s0);border-radius:9px;padding:14px}
+.era .period{color:var(--teal);font-weight:700}.era .meta{font-size:.76rem;color:var(--dim);margin:4px 0 8px}
+.tags{display:flex;flex-wrap:wrap;gap:5px}.tag{font-size:.7rem;padding:2px 7px;border-radius:10px;background:var(--s0);color:var(--sub)}
+.meter{height:7px;background:var(--s0);border-radius:6px;overflow:hidden;min-width:80px}.meter span{height:100%;display:block;background:var(--peach)}
+.evidence{font-family:Consolas,monospace;font-size:.67rem;color:var(--dim);max-width:210px;word-break:break-all}
 </style>
 </head>
 <body>
 <div id="app" class="wrap">
 
-  <h1>Inventor Tracker</h1>
-  <div class="sub">발명자 기반 특허·논문 포트폴리오 추적 — 소속 이력 · 공동발명자 네트워크 · IPC 프로파일 3층 판별</div>
+  <h1>Inventor Tracker · Technology Intelligence</h1>
+  <div class="sub">발명자 신원분리 → 기술 변화점 → 상승 신호 → 조직·팀 네트워크 → 근거 추적형 보고서</div>
 
   <div class="layout">
 
@@ -101,22 +108,25 @@ a{color:var(--blue);text-decoration:none} a:hover{text-decoration:underline}
         </div>
       </div>
 
-      <label>Google Scholar ID
-        <span style="color:var(--dim)">— 모르면 아래 찾기</span>
+      <label>OpenAlex Author ID
+        <span style="color:var(--dim)">— 공식 API, 우선 권장</span>
       </label>
       <div class="row">
-        <input v-model="form.scholar_id" placeholder="RUPcxioAAAAJ">
+        <input v-model="form.openalex_id" placeholder="A1234567890">
         <button class="ghost" style="margin-top:0;flex:0 0 auto"
-                @click="findScholar" :disabled="scholarBusy">
-          <span v-if="scholarBusy" class="spin"></span><span v-else>찾기</span>
+                @click="findOpenAlex" :disabled="openalexBusy">
+          <span v-if="openalexBusy" class="spin"></span><span v-else>찾기</span>
         </button>
       </div>
-      <div v-if="scholarCands.length" class="chips">
-        <span v-for="c in scholarCands" :key="c.scholar_id" class="chip"
-              style="cursor:pointer" @click="form.scholar_id=c.scholar_id">
-          {{ c.name }} · {{ c.affiliation }} ({{ c.cited_by }})
+      <div v-if="openalexCands.length" class="chips">
+        <span v-for="c in openalexCands" :key="c.openalex_id" class="chip"
+              style="cursor:pointer" @click="form.openalex_id=c.openalex_id">
+          {{ c.name }} · {{ (c.affiliations||[]).join(', ') || '소속 미상' }} (works {{ c.works_count }})
         </span>
       </div>
+
+      <label>Google Scholar ID <span style="color:var(--dim)">— 기존 호환용 선택 입력</span></label>
+      <input v-model="form.scholar_id" placeholder="RUPcxioAAAAJ">
 
       <label>소속 이력 (YAML)
         <span style="color:var(--dim)">— 기간 필수. 이직·분사·매각 반영</span>
@@ -145,6 +155,10 @@ a{color:var(--blue);text-decoration:none} a:hover{text-decoration:underline}
         <div>
           <label>검토 임계값</label>
           <input v-model.number="form.review_threshold" type="number" min="0">
+        </div>
+        <div>
+          <label>상승 신호 창</label>
+          <input v-model.number="form.trend_recent_years" type="number" min="1" max="10">
         </div>
       </div>
 
@@ -186,7 +200,7 @@ a{color:var(--blue);text-decoration:none} a:hover{text-decoration:underline}
           <div class="kpi"><div class="l">본인 비율</div>
             <div class="v" style="color:var(--mauve)">{{ ratio }}%</div></div>
           <div class="kpi" v-if="result.scholar?.metrics?.citations">
-            <div class="l">Scholar 인용</div>
+            <div class="l">학술 인용</div>
             <div class="v" style="color:var(--blue)">{{ result.scholar.metrics.citations }}</div></div>
         </div>
 
@@ -195,6 +209,10 @@ a{color:var(--blue);text-decoration:none} a:hover{text-decoration:underline}
                   @click="exportReport" :disabled="exporting">
             <span v-if="exporting"><span class="spin"></span> 생성 중…</span>
             <span v-else>📄 HTML 리포트 내보내기</span>
+          </button>
+          <button class="ghost" style="width:auto;padding:9px 18px;border-color:var(--blue);color:var(--blue)"
+                  @click="exportMarkdown" :disabled="exporting">
+            Markdown 내보내기
           </button>
           <span style="font-size:.78rem;color:var(--dim);margin-left:10px">
             표·차트 포함 자기완결 파일 (외부 리소스 없음)
@@ -209,6 +227,7 @@ a{color:var(--blue);text-decoration:none} a:hover{text-decoration:underline}
           <div class="tab" :class="{on:tab==='rejected'}" @click="tab='rejected'">
             배제<span class="n">{{ result.rejected.length }}</span></div>
           <div class="tab" :class="{on:tab==='stats'}" @click="tab='stats'">통계</div>
+          <div class="tab" :class="{on:tab==='trend'}" @click="tab='trend'">기술 트렌드</div>
           <div class="tab" :class="{on:tab==='network'}" @click="tab='network'">공동발명자</div>
           <div class="tab" v-if="result.scholar?.papers?.length || result.scholar?.patents?.length"
                :class="{on:tab==='scholar'}" @click="tab='scholar'">Scholar</div>
@@ -267,6 +286,73 @@ a{color:var(--blue);text-decoration:none} a:hover{text-decoration:underline}
           </div>
         </div>
 
+        <!-- 기술 인텔리전스 -->
+        <div v-if="tab==='trend' && result.intelligence" class="panel">
+          <div class="alert ok">
+            공개 특허에서 관찰된 후보 신호입니다. 실제 비공개 프로젝트명이나 조직 개편을 단정하지 않으며,
+            근거 ID로 원문을 재검토해야 합니다.
+          </div>
+          <div class="kpis">
+            <div class="kpi"><div class="l">분석 기간</div><div class="v" style="font-size:1.2rem;color:var(--blue)">
+              {{ result.intelligence.scope.from_year || '—' }}–{{ result.intelligence.scope.to_year || '—' }}</div></div>
+            <div class="kpi"><div class="l">데이터 품질</div><div class="v" style="color:var(--green)">
+              {{ result.intelligence.data_quality.overall }}<small style="font-size:.7rem">/100</small></div></div>
+            <div class="kpi"><div class="l">변화점 후보</div><div class="v" style="color:var(--yellow)">
+              {{ result.intelligence.change_points.length }}</div></div>
+            <div class="kpi"><div class="l">상승 신호</div><div class="v" style="color:var(--peach)">
+              {{ result.intelligence.emerging_topics.length }}</div></div>
+          </div>
+
+          <h2>핵심 해석</h2>
+          <ul class="summary-list"><li v-for="line in result.intelligence.executive_summary" :key="line">{{ line }}</li></ul>
+
+          <h2>연도별 공개 활동</h2>
+          <div style="display:flex;align-items:flex-end;gap:4px;height:145px;margin:12px 0 30px">
+            <div v-for="row in result.intelligence.timeline" :key="row.year" style="flex:1;text-align:center;min-width:8px">
+              <div :style="{height: trendYearH(row.patents)+'px',background:'var(--blue)',borderRadius:'3px 3px 0 0'}"
+                   :title="row.year+': '+row.patents+'건 / '+(row.top_ipc[0]?.[0]||'IPC 미상')"></div>
+              <div style="font-size:.6rem;color:var(--dim);margin-top:4px;writing-mode:vertical-rl">{{ row.year }}</div>
+            </div>
+          </div>
+
+          <h2>R&amp;D 기술 구간</h2>
+          <div class="era-grid">
+            <div class="era" v-for="era in result.intelligence.technology_eras" :key="era.start_year+'-'+era.end_year">
+              <div class="period">{{ era.start_year }}–{{ era.end_year }}</div>
+              <div class="meta">{{ era.patents }}건 · 신뢰도 {{ era.confidence }}</div>
+              <div class="tags">
+                <span class="tag" v-for="[x] in era.dominant_ipc" :key="'i'+x">IPC {{ x }}</span>
+                <span class="tag" v-for="[x] in era.top_terms.slice(0,4)" :key="'t'+x">{{ x }}</span>
+              </div>
+              <div class="why" style="margin-top:9px">{{ era.organizations.map(x=>x[0]).join(' · ') }}</div>
+            </div>
+          </div>
+
+          <h2>최근 상승 기술 신호</h2>
+          <div class="tbl-wrap" style="max-height:380px">
+            <table><thead><tr><th>기술</th><th style="width:62px">구분</th><th style="width:54px">최근</th>
+              <th style="width:65px">Lift</th><th style="width:110px">강도</th><th style="width:220px">근거 ID</th></tr></thead>
+              <tbody><tr v-for="s in result.intelligence.emerging_topics" :key="s.kind+s.topic">
+                <td><b style="color:var(--text)">{{ s.topic }}</b><div class="why">{{ s.kind }}</div></td>
+                <td>{{ s.status }}</td><td>{{ s.recent_count }}</td><td>{{ s.lift }}×</td>
+                <td><div class="meter"><span :style="{width:s.signal_strength+'%'}"></span></div><div class="why">{{ s.signal_strength }}/100</div></td>
+                <td class="evidence">{{ s.evidence_ids.slice(0,4).join(', ') }}</td>
+              </tr><tr v-if="!result.intelligence.emerging_topics.length"><td colspan="6">데이터 부족</td></tr></tbody>
+            </table>
+          </div>
+
+          <h2 style="margin-top:26px">기술·조직·팀 변화점 후보</h2>
+          <div class="tbl-wrap" style="max-height:360px">
+            <table><thead><tr><th style="width:54px">연도</th><th style="width:64px">강도</th><th>신호</th>
+              <th>IPC 변화</th><th>출원인 변화</th><th style="width:58px">신뢰</th></tr></thead>
+              <tbody><tr v-for="c in result.intelligence.change_points" :key="c.year">
+                <td><b>{{ c.year }}</b></td><td>{{ c.score }}/100</td><td>{{ c.signals.join(' · ') }}</td>
+                <td>{{ c.from_ipc }} → {{ c.to_ipc }}</td><td>{{ c.from_org }} → {{ c.to_org }}</td><td>{{ c.confidence }}</td>
+              </tr><tr v-if="!result.intelligence.change_points.length"><td colspan="6">두드러진 변화점 없음</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
         <!-- 공동발명자 -->
         <div v-if="tab==='network'" class="panel">
           <h2>동료 집합 — 시드에서 전파된 공동발명자</h2>
@@ -286,11 +372,11 @@ a{color:var(--blue);text-decoration:none} a:hover{text-decoration:underline}
 
         <!-- Scholar -->
         <div v-if="tab==='scholar'" class="panel">
-          <div class="alert" v-if="result.scholar.patents.length">
-            Scholar 등록 문헌 중 <b>{{ result.scholar.patents.length }}건이 특허</b>로 분류돼 논문에서 제외됐다.
+          <div class="alert" v-if="(result.scholar.patents||[]).length">
+            Scholar 등록 문헌 중 <b>{{ (result.scholar.patents||[]).length }}건이 특허</b>로 분류돼 논문에서 제외됐다.
             이 분리를 안 하면 논문 수가 크게 부풀려진다.
           </div>
-          <h2>저널 · 학회 논문 ({{ result.scholar.papers.length }}건)</h2>
+          <h2>저널 · 학회 논문 · {{ result.scholar.source || 'Google Scholar' }} ({{ result.scholar.papers.length }}건)</h2>
           <div class="tbl-wrap" style="max-height:440px">
             <table>
               <thead><tr><th>제목</th><th style="width:190px">게재처</th>
@@ -315,14 +401,14 @@ const { createApp, ref, computed, onMounted } = Vue;
 createApp({
   setup() {
     const API = ['/patent', '/app'].some(p => window.location.pathname.startsWith(p)) ? '/app' : '';
-    const busy = ref(false), scholarBusy = ref(false), error = ref('');
+    const busy = ref(false), scholarBusy = ref(false), openalexBusy = ref(false), error = ref('');
     const result = ref(null), health = ref(null);
     const presets = ref([]), activePreset = ref(null);
-    const tab = ref('confirmed'), scholarCands = ref([]);
+    const tab = ref('trend'), scholarCands = ref([]), openalexCands = ref([]);
 
     const form = ref({
-      name_ko: '', name_en: '', scholar_id: '',
-      match_threshold: 5, review_threshold: 2,
+      name_ko: '', name_en: '', scholar_id: '', openalex_id: '',
+      match_threshold: 5, review_threshold: 2, trend_recent_years: 3,
     });
     const affText = ref('- org: 삼성전자\n  aliases: [삼성전자주식회사]\n  from: 2005-01\n  to: 2012-04');
     const ipcText = ref(''), ipcExText = ref(''), kwText = ref('');
@@ -380,8 +466,10 @@ createApp({
       form.value.name_ko = p.name_ko || '';
       form.value.name_en = p.name_en || '';
       form.value.scholar_id = p.scholar_id || '';
+      form.value.openalex_id = p.openalex_id || '';
       form.value.match_threshold = p.match_threshold ?? 5;
       form.value.review_threshold = p.review_threshold ?? 2;
+      form.value.trend_recent_years = p.trend_recent_years ?? 3;
       ipcText.value = (p.ipc_profile || []).join(', ');
       ipcExText.value = (p.ipc_exclude || []).join(', ');
       kwText.value = (p.keywords || []).join(', ');
@@ -408,6 +496,20 @@ createApp({
       finally { scholarBusy.value = false; }
     }
 
+    async function findOpenAlex() {
+      const name = form.value.name_en || form.value.name_ko;
+      if (!name) { error.value = '이름을 먼저 입력하세요.'; return; }
+      openalexBusy.value = true; error.value = '';
+      try {
+        const aff = parseAff(affText.value)[0]?.org || '';
+        const r = await fetch(`${API}/api/openalex/search?name=`
+          + encodeURIComponent(name) + '&affiliation=' + encodeURIComponent(aff));
+        openalexCands.value = (await r.json()).candidates || [];
+        if (!openalexCands.value.length) error.value = 'OpenAlex 저자 후보를 찾지 못했습니다.';
+      } catch (e) { error.value = 'OpenAlex 검색 실패: ' + e.message; }
+      finally { openalexBusy.value = false; }
+    }
+
     async function analyze(demo) {
       busy.value = true; error.value = ''; result.value = null;
       try {
@@ -428,7 +530,7 @@ createApp({
         if (!r.ok) throw new Error(data.detail || '요청 실패');
         result.value = data;
         lastBody.value = body;   // 리포트 내보내기에 재사용
-        tab.value = 'confirmed';
+        tab.value = 'trend';
       } catch (e) { error.value = e.message; }
       finally { busy.value = false; }
     }
@@ -453,11 +555,30 @@ createApp({
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `portfolio_${form.value.name_ko}_${new Date()
+        a.download = `technology_intelligence_${form.value.name_ko}_${new Date()
           .toISOString().slice(0, 10).replace(/-/g, '')}.html`;
         document.body.appendChild(a);
         a.click();
         a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+      } catch (e) { error.value = e.message; }
+      finally { exporting.value = false; }
+    }
+
+    async function exportMarkdown() {
+      if (!lastBody.value) { error.value = '먼저 분석을 실행하세요.'; return; }
+      exporting.value = true; error.value = '';
+      try {
+        const r = await fetch(API + '/api/report.md', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(lastBody.value),
+        });
+        if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || 'Markdown 생성 실패');
+        const url = URL.createObjectURL(await r.blob());
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `technology_intelligence_${form.value.name_ko}_${new Date()
+          .toISOString().slice(0, 10).replace(/-/g, '')}.md`;
+        document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 2000);
       } catch (e) { error.value = e.message; }
       finally { exporting.value = false; }
@@ -475,12 +596,15 @@ createApp({
       Math.max(1, ...(result.value?.colleagues || []).map(x => x[1])));
     const maxYear = computed(() =>
       Math.max(1, ...(result.value?.summary_confirmed.years || []).map(x => x[1])));
+    const maxTrendYear = computed(() =>
+      Math.max(1, ...(result.value?.intelligence?.timeline || []).map(x => x.patents)));
 
     const barStyle = (v, max, color) => ({
       width: Math.max(2, v / max * 100) + '%',
       background: color || 'var(--blue)',
     });
     const yearH = c => Math.max(3, c / maxYear.value * 108);
+    const trendYearH = c => Math.max(3, c / maxTrendYear.value * 112);
     const scoreCls = s => s >= 5 ? 'hi' : (s >= 2 ? 'mid' : 'lo');
     const ipcColor = nm => {
       const ex = splitCsv(ipcExText.value).map(s => s.toUpperCase());
@@ -492,10 +616,10 @@ createApp({
 
     onMounted(loadPresets);
 
-    return { busy, scholarBusy, error, result, health, presets, activePreset, tab,
-      form, affText, ipcText, ipcExText, kwText, scholarCands,
-      analyze, applyPreset, findScholar, exportReport, exporting,
-      ratio, maxApplicant, maxIpc, maxColleague, barStyle, yearH, scoreCls, ipcColor };
+    return { busy, scholarBusy, openalexBusy, error, result, health, presets, activePreset, tab,
+      form, affText, ipcText, ipcExText, kwText, scholarCands, openalexCands,
+      analyze, applyPreset, findScholar, findOpenAlex, exportReport, exportMarkdown, exporting,
+      ratio, maxApplicant, maxIpc, maxColleague, barStyle, yearH, trendYearH, scoreCls, ipcColor };
   }
 }).mount('#app');
 </script>
