@@ -179,6 +179,161 @@ def paper_table(papers: list[dict]) -> str:
     )
 
 
+def intelligence_block(intel: dict) -> str:
+    """근거 추적형 기술 인텔리전스 섹션."""
+    if not intel:
+        return ""
+    scope = intel.get("scope") or {}
+    quality = intel.get("data_quality") or {}
+    fields = quality.get("fields") or {}
+    eras = intel.get("technology_eras") or []
+    changes = intel.get("change_points") or []
+    emerging = intel.get("emerging_topics") or []
+    network = intel.get("network") or {}
+    summaries = intel.get("executive_summary") or []
+    method = intel.get("methodology") or {}
+
+    summary_html = "".join(f"<li>{esc(line)}</li>" for line in summaries)
+    era_rows = []
+    for era in eras:
+        ipc = ", ".join(x[0] for x in era.get("dominant_ipc", [])) or "—"
+        terms = ", ".join(x[0] for x in era.get("top_terms", [])) or "—"
+        orgs = ", ".join(x[0] for x in era.get("organizations", [])) or "—"
+        team = ", ".join(x[0] for x in era.get("lead_collaborators", [])[:3]) or "—"
+        era_rows.append(
+            f"<tr><td><b>{era.get('start_year')}–{era.get('end_year')}</b></td>"
+            f"<td>{era.get('patents', 0)}</td><td>{esc(ipc)}</td><td>{esc(terms)}</td>"
+            f"<td>{esc(orgs)}</td><td>{esc(team)}</td><td>{esc(era.get('confidence'))}</td></tr>"
+        )
+
+    change_rows = []
+    for item in changes:
+        evidence = ", ".join(item.get("evidence_ids", [])[:4])
+        change_rows.append(
+            f"<tr><td><b>{item.get('year')}</b></td><td>{item.get('score')}/100</td>"
+            f"<td>{esc(' · '.join(item.get('signals', [])))}</td>"
+            f"<td>{esc(item.get('from_ipc'))} → {esc(item.get('to_ipc'))}</td>"
+            f"<td>{esc(item.get('from_org'))} → {esc(item.get('to_org'))}</td>"
+            f"<td>{esc(item.get('confidence'))}</td><td class='ev'>{esc(evidence)}</td></tr>"
+        )
+
+    signal_rows = []
+    for item in emerging:
+        evidence = ", ".join(item.get("evidence_ids", [])[:4])
+        signal_rows.append(
+            f"<tr><td><b>{esc(item.get('topic'))}</b><div class='why'>{esc(item.get('kind'))}</div></td>"
+            f"<td>{esc(item.get('status'))}</td><td>{item.get('recent_count', 0)}</td>"
+            f"<td>{item.get('baseline_count', 0)}</td><td>{item.get('lift', 0)}×</td>"
+            f"<td>{item.get('signal_strength', 0)}/100</td><td class='ev'>{esc(evidence)}</td></tr>"
+        )
+
+    org_rows = []
+    for item in network.get("organizations", [])[:10]:
+        ipc = ", ".join(x[0] for x in item.get("top_ipc", []))
+        org_rows.append(
+            f"<tr><td>{esc(item.get('organization'))}</td><td>{item.get('from_year') or '—'}–"
+            f"{item.get('to_year') or '—'}</td><td>{item.get('patents', 0)}</td><td>{esc(ipc)}</td></tr>"
+        )
+
+    return f"""
+<h2>기술개발 인텔리전스 — 근거 기반 추론</h2>
+<div class="alert inference"><b>해석 원칙:</b> 특허 공개 데이터에서 관찰되는 포트폴리오 변화 신호다.
+비공개 프로젝트명·실제 조직 개편을 단정하지 않으며, 원문 ID를 통해 재검증할 수 있다.</div>
+<div class="kpis">
+  {_kpi("분석 기간", f"{scope.get('from_year') or '—'}–{scope.get('to_year') or '—'}", C['blue'], f"확정 특허 {scope.get('records', 0)}건")}
+  {_kpi("데이터 품질", f"{quality.get('overall', 0)}점", C['green'], f"등급 {quality.get('grade', '—')}")}
+  {_kpi("변화점 후보", len(changes), C['yellow'], "IPC·주제·조직·팀 복합")}
+  {_kpi("상승 신호", len(emerging), C['peach'], f"최근 {scope.get('recent_years', 3)}년")}
+  {_kpi("팀 노드", len(network.get('nodes', [])), C['mauve'], f"연결 {len(network.get('edges', []))}개")}
+</div>
+<div class="card"><h3>경영진 요약</h3><ul class="summary">{summary_html}</ul></div>
+
+<h3>R&amp;D 기술 구간</h3>
+<div class="tbl"><table><thead><tr><th>기간</th><th>특허</th><th>중심 IPC</th>
+<th>주요 주제어</th><th>출원인</th><th>핵심 협업자</th><th>신뢰도</th></tr></thead>
+<tbody>{''.join(era_rows)}</tbody></table></div>
+
+<h3>변화점 후보</h3>
+<div class="tbl"><table><thead><tr><th>연도</th><th>강도</th><th>변화 신호</th>
+<th>IPC</th><th>출원인</th><th>신뢰도</th><th>근거 ID</th></tr></thead>
+<tbody>{''.join(change_rows) or '<tr><td colspan="7">통계적으로 두드러진 변화점 없음</td></tr>'}</tbody></table></div>
+
+<h3>최근 상승 기술 신호</h3>
+<div class="tbl"><table><thead><tr><th>기술</th><th>구분</th><th>최근</th><th>과거</th>
+<th>Lift</th><th>강도</th><th>근거 ID</th></tr></thead>
+<tbody>{''.join(signal_rows) or '<tr><td colspan="7">최근 상승 신호를 계산할 데이터 부족</td></tr>'}</tbody></table></div>
+
+<h3>조직–기술 활동 구간</h3>
+<div class="tbl"><table><thead><tr><th>출원인</th><th>관측 기간</th><th>특허</th><th>중심 IPC</th></tr></thead>
+<tbody>{''.join(org_rows)}</tbody></table></div>
+
+<div class="card methodology"><b>재현 가능한 계산법</b><br>
+변화점: {esc(method.get('change_detection'))}<br>
+상승 신호: {esc(method.get('emerging_signal'))}<br>
+한계: {esc(method.get('limitation'))}<br>
+필드 완전성 — 출원일 {fields.get('date', 0)}%, IPC {fields.get('ipc', 0)}%,
+공동발명자 {fields.get('inventors', 0)}%, 초록 {fields.get('abstract', 0)}%, 출원인 {fields.get('applicant', 0)}%</div>
+"""
+
+
+def build_markdown(data: dict, profile: dict) -> str:
+    """분석 결과를 감사·재가공에 적합한 Markdown으로 직렬화한다."""
+    name = data.get("profile", "")
+    intel = data.get("intelligence") or {}
+    scope = intel.get("scope") or {}
+    quality = intel.get("data_quality") or {}
+    lines = [
+        f"# {name} — 기술개발 트렌드 인텔리전스",
+        "",
+        f"- 생성일: {datetime.now():%Y-%m-%d %H:%M}",
+        f"- 분석 범위: {scope.get('from_year') or '—'}–{scope.get('to_year') or '—'} / 확정 특허 {scope.get('records', 0)}건",
+        f"- 데이터 품질: {quality.get('overall', 0)}/100 (등급 {quality.get('grade', '—')})",
+        f"- 동명이인 판정: 확정 {len(data.get('confirmed', []))} / 검토 {len(data.get('review', []))} / 배제 {len(data.get('rejected', []))}",
+        "",
+        "> 공개 특허에서 관찰되는 후보 신호입니다. 비공개 프로젝트나 실제 조직 개편을 단정하지 않습니다.",
+        "",
+        "## 핵심 해석",
+        "",
+    ]
+    lines.extend(f"- {item}" for item in intel.get("executive_summary", []))
+    lines.extend(["", "## R&D 기술 구간", "", "| 기간 | 특허 | 중심 IPC | 주제어 | 출원인 | 신뢰도 |", "|---|---:|---|---|---|---|"])
+    for era in intel.get("technology_eras", []):
+        ipc = ", ".join(x[0] for x in era.get("dominant_ipc", []))
+        terms = ", ".join(x[0] for x in era.get("top_terms", [])[:5])
+        orgs = ", ".join(x[0] for x in era.get("organizations", []))
+        lines.append(f"| {era.get('start_year')}–{era.get('end_year')} | {era.get('patents')} | {ipc} | {terms} | {orgs} | {era.get('confidence')} |")
+    lines.extend(["", "## 변화점 후보", "", "| 연도 | 강도 | 신호 | IPC | 출원인 | 신뢰도 | 근거 ID |", "|---:|---:|---|---|---|---|---|"])
+    for item in intel.get("change_points", []):
+        signals = " · ".join(item.get("signals", []))
+        evidence = ", ".join(item.get("evidence_ids", []))
+        lines.append(
+            f"| {item.get('year')} | {item.get('score')}/100 | {signals} | {item.get('from_ipc')} → {item.get('to_ipc')} | "
+            f"{item.get('from_org')} → {item.get('to_org')} | {item.get('confidence')} | {evidence} |"
+        )
+    lines.extend(["", "## 최근 상승 신호", "", "| 기술 | 유형 | 최근/과거 | Lift | 강도 | 근거 ID |", "|---|---|---:|---:|---:|---|"])
+    for item in intel.get("emerging_topics", []):
+        evidence = ", ".join(item.get("evidence_ids", []))
+        lines.append(
+            f"| {item.get('topic')} | {item.get('kind')}·{item.get('status')} | {item.get('recent_count')}/{item.get('baseline_count')} | "
+            f"{item.get('lift')}× | {item.get('signal_strength')}/100 | {evidence} |"
+        )
+    method = intel.get("methodology") or {}
+    lines.extend([
+        "", "## 방법과 한계", "",
+        f"- 변화점: {method.get('change_detection', '')}",
+        f"- 상승 신호: {method.get('emerging_signal', '')}",
+        f"- 근거 정책: {method.get('evidence_policy', '')}",
+        f"- 한계: {method.get('limitation', '')}",
+        "", "## 확정 특허", "",
+    ])
+    for rec in data.get("confirmed", []):
+        lines.append(
+            f"- [{rec.get('title', '')}]({rec.get('url', '')}) — {rec.get('applicant', '')}, "
+            f"{rec.get('application_date', '')}, {', '.join(rec.get('ipc_codes', [])[:3])}"
+        )
+    return "\n".join(lines) + "\n"
+
+
 # --------------------------------------------------------------------------
 # 리포트 조립
 # --------------------------------------------------------------------------
@@ -198,11 +353,13 @@ def build(data: dict, profile: dict) -> str:
     s_all = data.get("summary_all", {})
     s_conf = data.get("summary_confirmed", {})
     scholar = data.get("scholar") or {}
+    intelligence = data.get("intelligence") or {}
     metrics = scholar.get("metrics") or {}
     papers = scholar.get("papers") or []
     sch_patents = scholar.get("patents") or []
     colleagues = data.get("colleagues", [])
     ratio = round(len(conf) / total * 100) if total else 0
+    intel_html = intelligence_block(intelligence)
 
     ipc_profile = [s.upper() for s in (profile.get("ipc_profile") or [])]
     ipc_exclude = [s.upper() for s in (profile.get("ipc_exclude") or [])]
@@ -241,9 +398,10 @@ def build(data: dict, profile: dict) -> str:
         flow = ('<div class="flow">' + '<span class="arr">→</span>'.join(parts) + "</div>")
 
     scholar_block = ""
+    scholar_source = scholar.get("source") or "Google Scholar"
     if metrics or papers:
         scholar_block = f"""
-<h2>논문 (Google Scholar)</h2>
+<h2>논문 ({esc(scholar_source)})</h2>
 <div class="kpis">
   {_kpi("총 피인용", metrics.get("citations", "—"), C["green"], f'최근 {metrics.get("citations_recent", "—")}')}
   {_kpi("h-index", metrics.get("h_index", "—"), C["mauve"], f'최근 {metrics.get("h_index_recent", "—")}')}
@@ -277,6 +435,10 @@ h2{{font-size:1.25rem;color:{C['mauve']};margin:42px 0 16px;
 .kpi .n{{font-size:.72rem;color:{C['dim']};margin-top:2px}}
 .card{{background:{C['mantle']};border:1px solid {C['s0']};
  border-radius:12px;padding:22px;margin:18px 0}}
+h3{{font-size:1rem;color:{C['teal']};margin:24px 0 10px}}
+.summary{{padding-left:22px;color:{C['sub']}}}.summary li{{margin:6px 0}}
+.ev{{font-family:Consolas,monospace;font-size:.67rem;max-width:220px;word-break:break-all}}
+.inference{{border-left-color:{C['blue']}}}.methodology{{font-size:.8rem;color:{C['dim']}}}
 svg{{width:100%;height:auto;display:block}}
 .tbl{{max-height:620px;overflow:auto;border:1px solid {C['s0']};
  border-radius:10px;margin-top:12px}}
@@ -307,8 +469,8 @@ footer{{margin-top:54px;padding-top:20px;border-top:1px solid {C['s0']};
 </style></head><body><div class="wrap">
 
 <header>
-  <h1>{esc(name)} — 발명자 포트폴리오</h1>
-  <div class="sub">KIPRIS 특허 · Google Scholar 논문 &nbsp;|&nbsp; 생성 {esc(now)}</div>
+  <h1>{esc(name)} — 기술개발 트렌드 인텔리전스</h1>
+  <div class="sub">KIPRIS 특허 · OpenAlex/Google Scholar 학술정보 &nbsp;|&nbsp; 생성 {esc(now)}</div>
 </header>
 
 {warn}
@@ -323,6 +485,8 @@ footer{{margin-top:54px;padding-top:20px;border-top:1px solid {C['s0']};
 </div>
 
 <div class="card">{verdict_bar(len(conf), len(review), len(rej))}</div>
+
+{intel_html}
 
 <h2>출원인 분포</h2>
 <div class="card">{bar_chart(s_all.get("applicants", []), appl_color)}
@@ -356,7 +520,7 @@ footer{{margin-top:54px;padding-top:20px;border-top:1px solid {C['s0']};
 {scholar_block}
 
 <footer>
-  Inventor Tracker — 소속 이력 · 공동발명자 네트워크 · IPC 프로파일 3층 판별<br>
-  데이터 출처: KIPRIS (kipris.or.kr) · Google Scholar
+  Inventor Tracker — 신원분리 · 기술 변화점 · 상승 신호 · 조직/팀 네트워크<br>
+  데이터 출처: KIPRIS · OpenAlex 또는 Google Scholar | 모든 추론은 공개 데이터 기반 후보 신호
 </footer>
 </div></body></html>"""

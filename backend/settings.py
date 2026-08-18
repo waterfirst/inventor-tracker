@@ -99,6 +99,7 @@ class Profile:
     name_ko: str
     name_en: str = ""
     scholar_id: str = ""
+    openalex_id: str = ""
     affiliations: list[Affiliation] = field(default_factory=list)
     ipc_profile: list[str] = field(default_factory=list)
     ipc_exclude: list[str] = field(default_factory=list)
@@ -153,6 +154,7 @@ def parse_profile(d: dict) -> Profile:
         name_ko=str(d.get("name_ko", "")).strip(),
         name_en=str(d.get("name_en", "")).strip(),
         scholar_id=str(d.get("scholar_id", "")).strip(),
+        openalex_id=str(d.get("openalex_id", "")).strip(),
         affiliations=[_parse_affiliation(a) for a in (d.get("affiliation_history") or [])],
         ipc_profile=[i.upper() for i in _as_list(d.get("ipc_profile"))],
         ipc_exclude=[i.upper() for i in _as_list(d.get("ipc_exclude"))],
@@ -169,6 +171,7 @@ class AppConfig:
     kipris_key: str
     kipris_max_results: int = 300
     scholar_max_results: int = 200
+    openalex_max_results: int = 200
     raw: dict = field(default_factory=dict)
 
 
@@ -184,5 +187,6 @@ def load_config(path: str | Path = None) -> AppConfig:
         kipris_key=load_kipris_key(kipris_cfg.get("key_file")),
         kipris_max_results=int(kipris_cfg.get("max_results", 300)),
         scholar_max_results=int((data.get("scholar") or {}).get("max_results", 200)),
+        openalex_max_results=int((data.get("openalex") or {}).get("max_results", 200)),
         raw=data,
     )

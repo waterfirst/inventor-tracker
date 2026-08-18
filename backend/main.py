@@ -11,10 +11,10 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import demo_data, kipris, report, scholar, scoring
+from . import demo_data, importers, kipris, openalex, portfolio, report, scholar, scoring, trends
 from .settings import ROOT, AppConfig, Profile, load_config, parse_profile
 
-app = FastAPI(title="Inventor Tracker", version="1.0")
+app = FastAPI(title="Inventor Tracker · Technology Intelligence", version="2.0.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -48,6 +48,7 @@ class ProfileIn(BaseModel):
     name_ko: str
     name_en: str = ""
     scholar_id: str = ""
+    openalex_id: str = ""
     affiliation_history: list[dict] = []
     ipc_profile: list[str] = []
     ipc_exclude: list[str] = []
@@ -55,6 +56,7 @@ class ProfileIn(BaseModel):
     seed_applications: list[str] = []
     match_threshold: int = 5
     review_threshold: int = 2
+    trend_recent_years: int = 3
     demo: bool = False  # KIPRIS 키 없이 실측 샘플로 로직 확인
 
 
@@ -100,6 +102,42 @@ def scholar_search(name_en: str, affiliation: str = ""):
     return {"candidates": scholar.search_profile_id(name_en, affiliation)}
 
 
+@app.get("/api/openalex/search")
+def openalex_search(name: str, affiliation: str = ""):
+    """공식 OpenAlex API에서 동명이인 저자 후보를 찾는다."""
+    return {"candidates": openalex.search_authors(name, affiliation)}
+
+
+class TrendRequest(BaseModel):
+    records: list[dict]
+    target_name: str = ""
+    recent_years: int = 3
+
+
+@app.post("/api/intelligence")
+def analyze_records(body: TrendRequest):
+    """KIPRIS 외 CSV/JSON·해외 특허 등 정규화 데이터의 범용 분석 진입점."""
+    if not body.records:
+        raise HTTPException(status_code=400, detail="records가 비어 있습니다.")
+    normalized = importers.normalize_records(body.records)
+    return trends.build(normalized, body.target_name, body.recent_years)
+
+
+class PortfolioRequest(BaseModel):
+    profiles: list[ProfileIn]
+
+
+@app.post("/api/portfolio")
+def analyze_portfolio(body: PortfolioRequest):
+    """최대 10명의 핵심 인물 포트폴리오를 일괄 분석·교차 비교한다."""
+    if not body.profiles:
+        raise HTTPException(status_code=400, detail="profiles가 비어 있습니다.")
+    if len(body.profiles) > 10:
+        raise HTTPException(status_code=400, detail="한 번에 최대 10명까지 분석할 수 있습니다.")
+    results = [analyze(profile) for profile in body.profiles]
+    return {"results": results, "comparison": portfolio.compare(results)}
+
+
 @app.post("/api/analyze")
 def analyze(body: ProfileIn):
     """핵심 엔드포인트 — 특허 수집 + 3층 판별 + 통계."""
@@ -136,8 +174,15 @@ def analyze(body: ProfileIn):
     result = scoring.classify(records, profile)
 
     scholar_data = {}
-    if profile.scholar_id and not demo_mode:
+    if profile.openalex_id and not demo_mode:
+        scholar_data = openalex.fetch_author(profile.openalex_id, cfg.openalex_max_results)
+    elif profile.scholar_id and not demo_mode:
         scholar_data = scholar.fetch_profile(profile.scholar_id, cfg.scholar_max_results)
+        scholar_data["source"] = "Google Scholar"
+
+    intelligence = trends.build(
+        result["confirmed"], profile.display_name, max(1, min(body.trend_recent_years, 10))
+    )
 
     return {
         "profile": profile.display_name,
@@ -150,6 +195,7 @@ def analyze(body: ProfileIn):
         "summary_all": scoring.summarize(records),
         "summary_confirmed": scoring.summarize(result["confirmed"]),
         "scholar": scholar_data,
+        "intelligence": intelligence,
         "demo": demo_mode,
         "warnings": (["데모 모드 — 실측 기반 샘플 데이터입니다. 전체 건수가 아닙니다."] if demo_mode else [])
         + ([] if has_inventors else [
@@ -169,12 +215,25 @@ def make_report(body: ProfileIn):
     """
     data = analyze(body)
     html_str = report.build(data, body.model_dump())
-    filename = f"portfolio_{body.name_ko}_{datetime.now():%Y%m%d}.html"
+    filename = f"technology_intelligence_{body.name_ko}_{datetime.now():%Y%m%d}.html"
     quoted = quote(filename)
     return Response(
         content=html_str,
         media_type="text/html; charset=utf-8",
         headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quoted}"},
+    )
+
+
+@app.post("/api/report.md")
+def make_markdown_report(body: ProfileIn):
+    """분석 근거를 보존한 Markdown 보고서를 생성한다."""
+    data = analyze(body)
+    content = report.build_markdown(data, body.model_dump())
+    filename = f"technology_intelligence_{body.name_ko}_{datetime.now():%Y%m%d}.md"
+    return Response(
+        content=content,
+        media_type="text/markdown; charset=utf-8",
+        headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(filename)}"},
     )
 
 
